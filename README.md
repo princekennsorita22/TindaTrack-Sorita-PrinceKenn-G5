@@ -5,7 +5,7 @@ IM2 project by Prince Kenn P. Sorita (CSIT327-G5).
 
 **Stack:** Python · Django 5.2 (full stack, Django templates) · PostgreSQL on Supabase · deployed on Render
 
-**Live site:** DEPLOYMENT_LINK
+**Live site:** https://tindatrack-w3xj.onrender.com
 **Repository:** https://github.com/princekennsorita22/TindaTrack-Sorita-PrinceKenn-G5
 
 ## Core feature (PD2): Inventory — products and stock in/out
@@ -58,6 +58,9 @@ and **F-04 Low-Stock Alerts**.
 `stock_movements.user_id → users`. Categories and products also store `created_by → users`.
 
 ## Deployment (Render + Supabase)
+
+**Deployment link:** https://tindatrack-w3xj.onrender.com
+**Final SRS:** [docs/TindaTrack-Sorita-PrinceKenn-G5-SRS.pdf](docs/TindaTrack-Sorita-PrinceKenn-G5-SRS.pdf)
 
 The live site runs on **Render** (free web service) with the database on **Supabase** (PostgreSQL).
 Render builds from the `main` branch and redeploys on every push to `main`.
@@ -145,7 +148,7 @@ temporary database named `test_<your database>` and deletes it afterwards, so yo
 
 ```bash
 # with your virtual environment active, from the folder that has manage.py
-python manage.py test                      # everything (85 tests)
+python manage.py test                      # everything (88 tests)
 python manage.py test accounts             # account feature only
 python manage.py test inventory            # core feature only
 python manage.py test inventory.tests.test_hardening   # PD3 hardening tests only
@@ -185,7 +188,7 @@ inventory/   categories, products, stock movements (PD2)
   management/commands/seed_demo.py
 templates/   Django templates
 static/css/  styles
-docs/        PD completion reports
+docs/        PD2/PD3 reports and the Final SRS
 ```
 
 ## Branching
