@@ -1,0 +1,22 @@
+# Render Blueprint for TindaTrack (optional: you can also create the service by hand,
+# see "Deployment" in README.md). Secrets are entered in the Render dashboard, never here.
+services:
+  - type: web
+    name: tindatrack
+    runtime: python
+    plan: free
+    branch: main
+    buildCommand: ./build.sh
+    startCommand: gunicorn tindatrack.wsgi:application
+    healthCheckPath: /login/
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false          # paste your Supabase Session pooler URI in the dashboard
+      - key: DEBUG
+        value: "False"
+      - key: DB_SSL_REQUIRE
+        value: "True"
+      - key: WEB_CONCURRENCY
+        value: "2"

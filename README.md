@@ -3,7 +3,10 @@
 An inventory, sales, and utang (credit) management system for sari-sari store owners.
 IM2 project by Prince Kenn P. Sorita (CSIT327-G5).
 
-**Stack:** Python · Django 5.2 (full stack, Django templates) · PostgreSQL on Supabase
+**Stack:** Python · Django 5.2 (full stack, Django templates) · PostgreSQL on Supabase · deployed on Render
+
+**Live site:** DEPLOYMENT_LINK
+**Repository:** https://github.com/princekennsorita22/TindaTrack-Sorita-PrinceKenn-G5
 
 ## Core feature (PD2): Inventory — products and stock in/out
 
@@ -54,6 +57,45 @@ and **F-04 Low-Stock Alerts**.
 `products.category_id → categories`, `stock_movements.product_id → products`,
 `stock_movements.user_id → users`. Categories and products also store `created_by → users`.
 
+## Deployment (Render + Supabase)
+
+The live site runs on **Render** (free web service) with the database on **Supabase** (PostgreSQL).
+Render builds from the `main` branch and redeploys on every push to `main`.
+
+### Production setup in the code
+- `gunicorn` runs the app (`gunicorn tindatrack.wsgi:application`), not `runserver`.
+- `WhiteNoise` serves the CSS and other static files after `collectstatic`.
+- `DEBUG`, `SECRET_KEY` and `DATABASE_URL` come from environment variables; `DEBUG` defaults to `False`.
+- `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` automatically include Render's domain (`RENDER_EXTERNAL_HOSTNAME`).
+- Cookies are HTTPS-only when `DEBUG=False`; Render provides HTTPS and redirects HTTP to it.
+- `build.sh` installs packages, runs `collectstatic`, applies all migrations to Supabase, and runs `seed_demo`.
+
+### Steps I followed
+1. **Supabase:** Project → **Connect** → copy the **Session pooler** connection string (port 5432; Render's free
+   plan only supports IPv4, which the direct connection doesn't). Put the database password in place of `[YOUR-PASSWORD]`.
+2. **Render:** **New → Web Service** → connect the GitHub repository → branch `main`.
+3. Settings:
+   - Language: **Python 3** · Instance type: **Free** (Python 3.13.5 comes from `.python-version`)
+   - Build command: `./build.sh`
+   - Start command: `gunicorn tindatrack.wsgi:application`
+4. **Environment variables** (Render → Environment):
+   | Key | Value |
+   |---|---|
+   | `SECRET_KEY` | a new random key (`python -c "from django.core.management.utils import get_random_secret_key as g; print(g())"`) |
+   | `DATABASE_URL` | the Supabase Session pooler URI |
+   | `DEBUG` | `False` |
+   | `DB_SSL_REQUIRE` | `True` |
+5. **Create Web Service** and wait for "Your service is live". The build log shows the migrations and `seed_demo`.
+6. Checked in a private window: login for both roles, adding and restocking a product, a stock adjustment,
+   the 404 page (`/does-not-exist/`), and that the CSS loads.
+
+`render.yaml` describes the same service as a Render Blueprint, as an alternative to the dashboard steps.
+
+### Notes
+- The free plan sleeps after about 15 minutes without visits; the first page load after that can take up to a minute.
+- Uploaded profile photos are stored on Render's temporary disk and are cleared when the service redeploys or restarts
+  (known issue ISS-05). Everything else is stored in Supabase.
+
 ## Standard features (PD1)
 Registration (validated, hashed passwords), login/logout, protected pages, role-based dashboards
 (Owner and Helper, cross-role URLs return 403), and profile view/edit with photo.
@@ -88,11 +130,13 @@ Open http://127.0.0.1:8000/ and log in.
 New sign-ups: the **first** account registered becomes the store owner; everyone after joins as a
 helper. Owners change roles on the **Team** page.
 
-### Test accounts (created by `seed_demo`)
+### Test accounts (created by `seed_demo`, also on the live site)
 | Role | Email | Password |
 |---|---|---|
 | Store owner | owner@tindatrack.test | TindaDemo2026! |
 | Store helper | helper@tindatrack.test | TindaDemo2026! |
+
+These are test passwords only. The live site also has 3 sample categories and 6 sample products with stock.
 
 ## Running the tests
 
