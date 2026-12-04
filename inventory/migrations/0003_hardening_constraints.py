@@ -3,6 +3,48 @@
 import django.db.models.functions.text
 from django.conf import settings
 from django.db import migrations, models
+from django.db.models import Count
+from django.db.models.functions import Lower
+
+
+def clean_existing_rows(apps, schema_editor):
+    """Fix rows saved before these rules existed, so adding the constraints can't fail.
+
+    On a new or already-clean database every step below does nothing.
+    - Categories whose names differ only in capital letters are merged into the oldest one
+      (their products are moved first, so nothing is lost).
+    - Blank category and product names get a placeholder name.
+    - Product codes are saved in capital letters.
+    - Adjustments without a reason get "Reason not recorded".
+    """
+    Category = apps.get_model("inventory", "Category")
+    Product = apps.get_model("inventory", "Product")
+    StockMovement = apps.get_model("inventory", "StockMovement")
+
+    duplicates = (Category.objects.annotate(key=Lower("name")).values("key")
+                  .annotate(n=Count("pk")).filter(n__gt=1))
+    for row in duplicates:
+        same = list(Category.objects.annotate(key=Lower("name")).filter(key=row["key"]).order_by("pk"))
+        keep, extras = same[0], same[1:]
+        for extra in extras:
+            Product.objects.filter(category=extra).update(category=keep)
+            extra.delete()
+
+    for category in Category.objects.filter(name=""):
+        category.name = f"Unnamed category {category.pk}"
+        category.save(update_fields=["name"])
+    for product in Product.objects.filter(name=""):
+        product.name = f"Unnamed product {product.pk}"
+        product.save(update_fields=["name"])
+    for product in Product.objects.exclude(product_code__regex=r"^[A-Z0-9-]+$"):
+        product.product_code = product.product_code.strip().upper() or f"ITEM-{product.pk}"
+        product.save(update_fields=["product_code"])
+    StockMovement.objects.filter(movement_type="ADJUSTMENT", reason="").update(reason="Reason not recorded")
+
+    # PostgreSQL checks foreign keys at the end of the transaction by default. Run those checks
+    # now, so the indexes added next don't fail with "pending trigger events".
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
 
 
 class Migration(migrations.Migration):
@@ -13,6 +55,7 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.RunPython(clean_existing_rows, migrations.RunPython.noop),
         migrations.AddConstraint(
             model_name="category",
             constraint=models.UniqueConstraint(
