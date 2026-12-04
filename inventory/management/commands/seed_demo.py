@@ -46,9 +46,14 @@ class Command(BaseCommand):
         owner, helper = users[User.Role.OWNER], users[User.Role.HELPER]
 
         for cat_name, items in CATALOG.items():
-            category, _ = Category.objects.get_or_create(name=cat_name, defaults={"created_by": owner})
+            # Reuse a category that already exists with different capital letters
+            # (e.g. "canned goods"): names are unique regardless of case.
+            category = Category.objects.filter(name__iexact=cat_name).first()
+            if category is None:
+                category = Category.objects.create(name=cat_name, created_by=owner)
             for code, name, unit, cost, price, reorder, opening in items:
-                product, created = Product.objects.get_or_create(product_code=code, defaults={
+                product, created = Product.objects.get_or_create(product_code__iexact=code, defaults={
+                    "product_code": code,
                     "category": category, "name": name, "unit": unit, "cost_price": Decimal(cost),
                     "selling_price": Decimal(price), "reorder_level": reorder, "created_by": owner})
                 if created and opening and not StockMovement.objects.filter(product=product).exists():
